@@ -42,7 +42,7 @@ test('registration stores the selected category in Supabase user metadata', asyn
     password: 'long-enough-password',
     options: {
       emailRedirectTo: `${window.location.origin}/auth?redirect=%2Fdashboard`,
-      data: { full_name: 'Ada Student', category: 'Senior_Secondary_School', signup_choice: 'trial' },
+      data: { full_name: 'Ada Student', category: 'Senior_Secondary_School', signup_choice: 'trial', onboarding_completed: false },
     },
   });
   expect(navigate).not.toHaveBeenCalled();

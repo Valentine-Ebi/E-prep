@@ -16,6 +16,9 @@ export function validPastSelection(body, currentYear = new Date().getFullYear())
   return { examType, subject, year, upstreamExamType, upstreamSubject };
 }
 
-export function canPracticeSubject(membership, selected, existingSubject) {
-  return membership.paidActive || !existingSubject || existingSubject === selected.subject;
+export function canPracticeExam(membership, examId) {
+  if (!examId) return false;
+  return membership.paidActive
+    ? Boolean(membership.activeExams?.[examId])
+    : Boolean(membership.trialActive);
 }

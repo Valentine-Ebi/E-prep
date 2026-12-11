@@ -8,9 +8,9 @@ export type BillingPeriod = "monthly" | "yearly";
 export const PRICE_KOBO: Record<ExamType, Record<BillingPeriod, number>> = {
   "common-entrance": { monthly: 50_000, yearly: 500_000 },
   "junior-waec": { monthly: 50_000, yearly: 500_000 },
-  jamb: { monthly: 50_000, yearly: 500_000 },
-  waec: { monthly: 50_000, yearly: 500_000 },
-  neco: { monthly: 50_000, yearly: 500_000 },
+  jamb: { monthly: 60_000, yearly: 620_000 },
+  waec: { monthly: 60_000, yearly: 620_000 },
+  neco: { monthly: 60_000, yearly: 620_000 },
 };
 
 export function normalizeExamType(value: unknown): ExamType | null {

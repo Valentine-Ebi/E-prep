@@ -72,12 +72,9 @@ export async function POST(request) {
     try { body = await readJson(request, 60_000); }
     catch { return json({ error: 'Invalid AI request.' }, 400); }
     const membership = await currentMembership(user);
-    if (!membership.active) return json({ error: 'Subscribe to use study tools.', upgradeRequired: true }, 403);
+    if (!membership.paidActive) return json({ error: 'An active exam plan is required for AI study tools.', upgradeRequired: true }, 403);
 
     if (body?.action === 'topic' || body?.action === 'pdf') {
-      if (!membership.trialActive && !membership.paidActive) {
-        return json({ error: 'AI-generated and PDF quizzes require an active trial or exam plan.', upgradeRequired: true }, 403);
-      }
       const count = Number(body.numQuestions);
       if (!Number.isInteger(count) || count < 1 || count > 30) return json({ error: 'Choose 1 to 30 questions.' }, 400);
       const source = body.action === 'topic' ? body.topic : body.pdfContent;

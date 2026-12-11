@@ -1,6 +1,6 @@
 import { json, readJson, serverError } from '../../server/payments/http.mjs';
 import { authenticatedUser, currentMembership } from '../../server/payments/store.mjs';
-import { validPastSelection } from '../../server/quiz/access.mjs';
+import { canPracticeExam, validPastSelection } from '../../server/quiz/access.mjs';
 import { normalizeExamId } from '../../server/payments/core.mjs';
 
 export async function POST(request) {
@@ -18,8 +18,8 @@ export async function POST(request) {
     const membership = await currentMembership(user);
     if (!membership.active) return json({ error: 'Subscribe to start or continue practicing.', upgradeRequired: true }, 403);
     const examId = normalizeExamId(selected.examType);
-    if (!examId || !membership.activeExams[examId]) {
-      return json({ error: 'Past questions for this exam need their own active exam plan.', upgradeRequired: true, examType: examId }, 403);
+    if (!canPracticeExam(membership, examId)) {
+      return json({ error: 'An active trial or a plan for this exam is required for past questions.', upgradeRequired: true, examType: examId }, 403);
     }
 
     const url = new URL('https://past-questions-api.onrender.com/api/questions');

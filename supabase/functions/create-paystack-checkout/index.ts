@@ -29,6 +29,7 @@ Deno.serve(async (request) => {
     exam_type: examType,
     billing_period: billingPeriod,
     amount_kobo: amount,
+    pricing_version: 2,
     currency: "NGN",
     status: "pending",
   });

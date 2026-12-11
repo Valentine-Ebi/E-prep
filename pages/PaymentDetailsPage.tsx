@@ -76,7 +76,8 @@ const PaymentDetailsPage = () => {
           <ul className="mt-3 grid gap-2.5 text-[15px] text-slate-700 sm:grid-cols-2">
             {[`${PLAN_LABELS[plan!]} past questions`, ...PLAN_FEATURES.slice(1)].map(feature => <li key={feature} className="flex items-start gap-2"><CheckCircleIcon className="shrink-0 text-[#278064]" fontSize="small" />{feature}</li>)}
           </ul>
-          <p className="mt-3 text-[14px] leading-5 text-slate-500">Past question access is specific to this exam. AI and PDF quizzes are available during your three-day trial or while any exam plan is active.</p>
+          {period === 'yearly' && <p className="mt-3 text-[14px] text-slate-500">Subsidized from <span className="line-through">{money(exam.originalYearly)}</span></p>}
+          <p className="mt-3 text-[14px] leading-5 text-slate-500">Past question access is specific to this exam. Your three-day trial covers past questions for all exams; a paid plan unlocks AI and PDF quizzes and the AI tutor.</p>
 
           <div className="mt-6 border-t border-[#E2EAF5] pt-5">
             <h3 className="text-[16px] font-semibold text-[#172947]">Choose a payment method</h3>

@@ -59,7 +59,7 @@ const SubscriptionPage: React.FC = () => {
           <p className="text-[16px] leading-6 text-slate-600">Each plan unlocks past questions for one exam body. Choose another exam whenever you need it.</p>
         </header>
 
-        {membership?.trialActive && membership.trialEndsAt && <p className="mb-5 rounded-xl border border-[#D9E5F2] bg-[#F4F8FD] p-4 text-[15px] leading-6 text-[#405775]">Your three-day trial ends {new Date(membership.trialEndsAt).toLocaleString('en-NG')}. AI and PDF quizzes are available during the trial; past questions need an active plan for that exam.</p>}
+        {membership?.trialActive && !membership.paidActive && membership.trialEndsAt && <p className="mb-5 rounded-xl border border-[#D9E5F2] bg-[#F4F8FD] p-4 text-[15px] leading-6 text-[#405775]">Your three-day trial ends {new Date(membership.trialEndsAt).toLocaleString('en-NG')}. Practise past questions for any exam during the trial. A paid exam plan unlocks AI and PDF quizzes and the AI tutor.</p>}
         {membership?.paidActive && <section className="mb-5 rounded-xl border border-[#D6E9DC] bg-[#F0F7F2] p-4 text-[15px] text-[#285D48]">
           <h2 className="font-semibold">Your active exam access</h2>
           <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5">
@@ -95,6 +95,7 @@ const SubscriptionPage: React.FC = () => {
               </div>
               <p className="mt-5 text-[16px] leading-6 text-slate-600">Past questions and practice for {exam.name}.</p>
               <p className="mt-4 text-[28px] font-bold text-[#172947]">{money(exam[period])}<span className="text-[15px] font-normal text-slate-500">/{period === 'monthly' ? 'month' : 'year'}</span></p>
+              {period === 'yearly' && <p className="mt-1 text-[14px] text-slate-500">Subsidized from <span className="line-through">{money(exam.originalYearly)}</span></p>}
               {period === 'yearly' && <p className="mt-1 text-[13px] text-slate-500">Yearly access · no automatic renewal</p>}
               <ul className="my-5 flex-1 space-y-2 text-[14px] text-slate-700">
                 <li className="flex gap-2"><CheckCircleIcon className="shrink-0 text-[#278064]" fontSize="small" />Exam-specific past questions</li>
@@ -107,7 +108,7 @@ const SubscriptionPage: React.FC = () => {
           })}
         </section>
 
-        <p className="mt-5 text-[14px] leading-5 text-slate-500">A three-day Starter trial includes AI and PDF quizzes. An active plan for any exam also includes those study tools. Payments renew manually.</p>
+        <p className="mt-5 text-[14px] leading-5 text-slate-500">A three-day trial includes past questions for all exams. A paid plan unlocks its exam plus AI and PDF quizzes and the AI tutor. Payments renew manually.</p>
         {!user && <p className="mt-3 text-[14px] text-slate-600"><Link to="/auth" className="font-semibold text-[#2E69BF] underline">Sign in</Link> or create an account to complete checkout.</p>}
       </div>
     </main>

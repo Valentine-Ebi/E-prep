@@ -31,30 +31,31 @@ The selected student category is saved in Supabase Auth user metadata as `catego
 
 ## Trials and paid access
 
-At signup, students can choose a three-day free trial or go directly to paid plans after email confirmation. The trial runs for exactly 72 hours from the account's original signup time; accounts that choose direct paid signup do not receive trial access. AI and PDF quizzes are available during the trial or while any exam plan is active. Past questions require an active plan for the selected exam.
+At signup, students can choose a three-day free trial or go directly to paid plans after email confirmation. The trial runs for exactly 72 hours from the account's original signup time; accounts that choose direct paid signup do not receive trial access. During the trial, past questions for all five exams are available. AI-generated quizzes, PDF quizzes, the AI tutor, and AI study analysis require an active paid exam plan. Once a paid plan is active, the quiz selector and past-question API allow only purchased exams, even if the trial has time remaining.
 
 Students buy access separately for each supported exam. One plan unlocks past questions for its exam body only. Prices are:
 
 | Exam | Monthly | Yearly |
 | --- | ---: | ---: |
-| Common Entrance, Junior WAEC, WAEC, NECO, or JAMB | ₦500 | ₦5,000 |
+| Common Entrance, Junior WAEC | ₦500 | ₦5,000 (subsidized from ₦10,000) |
+| WAEC, NECO, JAMB | ₦600 | ₦6,200 (subsidized from ₦14,400) |
 
 Paystack offers hosted checkout. OPay is shown as coming soon. One verified payment grants one month or one year of access for the selected exam. Payments are manual; there is no automatic charge. A renewal extends the current expiry for that exam. The Edge Functions own prices, verify gateway results, and apply each order only once. The frontend never marks a redirect as payment success. Existing unexpired all-exam memberships are copied into exam entitlements by the migration below and remain active through their original expiry.
 
 ### Test a gateway from the local app
 
-1. Apply the SQL migrations below to a test Supabase project. Payment keys are configured as Supabase Edge Function secrets; they do not go in `.env.local`.
+1. Apply the SQL migrations below, including `202612110003_restore_exam_prices.sql`, to a test Supabase project. Payment keys are configured as Supabase Edge Function secrets; they do not go in `.env.local`.
 2. Deploy `create-paystack-checkout`, `verify-paystack-payment`, and `paystack-webhook`. Set the Supabase secrets `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`, and `APP_URL` (the app's public origin). For local browser testing, expose the local app through a public HTTPS tunnel and set `APP_URL` to that tunnel origin.
 3. Set Paystack's webhook URL to `https://<project-ref>.supabase.co/functions/v1/paystack-webhook`. If testing locally, open the app through the tunnel before signing in and allow `<tunnel-origin>/auth` in Supabase Auth redirect settings.
 4. Create a test account, choose an exam and billing period on `/subscription`, then use Paystack's test details. Confirm the callback page and the matching `payments.status` and `exam_entitlements` rows. Repeat for another exam and confirm its access is independent. Cancel another checkout and confirm it does not grant access.
 
 Before testing real payments:
 
-1. Apply [`supabase/migrations/202611270001_billing.sql`](supabase/migrations/202611270001_billing.sql), the existing trial and payment migrations, and then [`supabase/migrations/202612110001_exam_specific_access.sql`](supabase/migrations/202612110001_exam_specific_access.sql) and [`supabase/migrations/202612110002_edge_exam_billing.sql`](supabase/migrations/202612110002_edge_exam_billing.sql). The last migration updates the Edge Function payment grant to issue access for the selected exam.
+1. Apply [`supabase/migrations/202611270001_billing.sql`](supabase/migrations/202611270001_billing.sql), the existing trial and payment migrations, then [`supabase/migrations/202612110001_exam_specific_access.sql`](supabase/migrations/202612110001_exam_specific_access.sql), [`supabase/migrations/202612110002_edge_exam_billing.sql`](supabase/migrations/202612110002_edge_exam_billing.sql), and [`supabase/migrations/202612110003_restore_exam_prices.sql`](supabase/migrations/202612110003_restore_exam_prices.sql) in order. Apply the new price migration before deploying the updated checkout function; it preserves pending orders created at the previous flat price.
 2. Set `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`, and `APP_URL` as Supabase Edge Function secrets, for example with `supabase secrets set PAYSTACK_SECRET_KEY=sk_test_... PAYSTACK_WEBHOOK_SECRET=whsec_... APP_URL=https://app.iwanpass.com`. Use Paystack test keys first; keep secrets out of Vercel frontend variables and `.env.local`.
 3. Deploy the three Paystack Edge Functions. Configure Paystack's webhook URL as `https://<project-ref>.supabase.co/functions/v1/paystack-webhook`.
 4. Make monthly and yearly test payments for separate exams. Verify only the purchased exam unlocks, renewals extend that exam's expiry, and the same payment cannot grant access twice. Test cancelled and pending payments before switching to live keys.
 
-For a full local payment test, expose port 3000 with a public HTTPS tunnel and set Supabase's `APP_URL` to that origin. Open the app through the tunnel URL from the beginning so the session is available after Paystack redirects back. The webhook still goes directly to the Supabase Edge Function. The API enforces exam-specific past-question access and the trial period for AI/PDF quizzes. The PDF extraction endpoint on the separate Render service is outside this repository; access is enforced when generating PDF quiz questions.
+For a full local payment test, expose port 3000 with a public HTTPS tunnel and set Supabase's `APP_URL` to that origin. Open the app through the tunnel URL from the beginning so the session is available after Paystack redirects back. The webhook still goes directly to the Supabase Edge Function. The API enforces trial access to past questions and paid access to exam-specific past questions and AI/PDF tools. The PDF extraction endpoint on the separate Render service is outside this repository; access is enforced when generating PDF quiz questions.
 
 Run `npm test` for auth validation and component tests, and `npm run build` for the production bundle. A live Supabase project is needed to verify email delivery, confirmation links, and password recovery end to end.

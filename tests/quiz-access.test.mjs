@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canPracticeSubject, validPastSelection } from '../server/quiz/access.mjs';
+import { canPracticeExam, validPastSelection } from '../server/quiz/access.mjs';
 import { POST as pastQuestions } from '../api/quiz/past.mjs';
 import { cleanQuizCatalog } from '../server/quiz/catalog.mjs';
 
@@ -21,15 +21,16 @@ test('catalog drops blank exams and malformed rows without changing valid exam n
   assert.throws(() => cleanQuizCatalog({}), /catalog is invalid/);
 });
 
-test('trial subject is fixed per exam while paid access can switch subjects', () => {
+test('trial can practise any exam; paid access is limited to purchased exams', () => {
   const selected = validPastSelection({ examType: '  Junior WAEC ', subject: ' Basic Science ', year: 2 }, 2026);
   assert.equal(selected.examType, 'junior waec');
   assert.equal(selected.subject, 'basic science');
   assert.equal(selected.upstreamExamType, 'Junior WAEC');
-  assert.equal(canPracticeSubject({ paidActive: false }, selected, null), true);
-  assert.equal(canPracticeSubject({ paidActive: false }, selected, 'basic science'), true);
-  assert.equal(canPracticeSubject({ paidActive: false }, selected, 'mathematics'), false);
-  assert.equal(canPracticeSubject({ paidActive: true }, selected, 'mathematics'), true);
+  assert.equal(canPracticeExam({ paidActive: false, trialActive: true }, 'jamb'), true);
+  assert.equal(canPracticeExam({ paidActive: false, trialActive: true }, 'waec'), true);
+  assert.equal(canPracticeExam({ paidActive: false, trialActive: false }, 'jamb'), false);
+  assert.equal(canPracticeExam({ paidActive: true, trialActive: true, activeExams: { jamb: '2027-01-01' } }, 'jamb'), true);
+  assert.equal(canPracticeExam({ paidActive: true, trialActive: true, activeExams: { jamb: '2027-01-01' } }, 'waec'), false);
 });
 
 test('past question endpoint rejects unauthenticated requests', async () => {

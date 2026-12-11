@@ -2,6 +2,7 @@ import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
 import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
 import { generateTutorResponse, type TutorTurn } from '@/services/geminiService';
+import { authApi } from '@/services/authApi';
 
 type TutorMessage = TutorTurn & {
   id: string;
@@ -19,7 +20,16 @@ const AITutorPage = () => {
   const [messages, setMessages] = useState<TutorMessage[]>([]);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [access, setAccess] = useState<'loading' | 'paid' | 'unpaid' | 'error'>('loading');
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    authApi<{ membership: { paidActive: boolean } }>('/api/quiz/access')
+      .then(result => { if (active) setAccess(result.membership.paidActive ? 'paid' : 'unpaid'); })
+      .catch(() => { if (active) setAccess('error'); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -27,7 +37,7 @@ const AITutorPage = () => {
 
   const sendMessage = async (value: string) => {
     const content = value.trim();
-    if (!content || isSending) return;
+    if (!content || isSending || access !== 'paid') return;
 
     const userMessage: TutorMessage = {
       id: `user-${Date.now()}`,
@@ -78,6 +88,20 @@ const AITutorPage = () => {
   const startNewChat = () => {
     if (!isSending) setMessages([]);
   };
+
+  if (access !== 'paid') {
+    return <main className="ui-page study-main min-h-screen px-4 py-10 sm:px-7">
+      <section className="ui-panel mx-auto max-w-[720px] p-6 sm:p-8">
+        <h1 className="text-[30px] font-semibold text-[#172947]">AI tutor</h1>
+        <p className="mt-3 text-[16px] text-[#60718B]" role="status">
+          {access === 'loading' ? 'Checking your exam plan…' : access === 'error'
+            ? 'Could not check your exam plan. Please refresh and try again.'
+            : 'The AI tutor is available with an active paid exam plan. Your trial includes past questions.'}
+        </p>
+        {access === 'unpaid' && <a href="/subscription" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#2E69BF] px-5 text-white">View exam plans</a>}
+      </section>
+    </main>;
+  }
 
   return (
     <div className="ui-page">

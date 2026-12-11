@@ -41,11 +41,15 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
   const [billingLoading, setBillingLoading] = useState(true);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState('');
-  const hasOtherFeatureAccess = Boolean(access?.membership.paidActive || access?.membership.trialActive);
+  const hasOtherFeatureAccess = Boolean(access?.membership.paidActive);
 
   const uniqueExamTypes = [
     ...new Set(quizzData?.flatMap((item) => item.examType) || [])
-  ];
+  ].filter((type) => {
+    const examId = normalizeExamType(type);
+    return Boolean(examId && access?.membership.active
+      && (!access.membership.paidActive || access.membership.activeExams[examId]));
+  });
   const selectedExamKey = selectedExamType.trim().toLowerCase().replace(/[\s-]+/g, '_');
   const selectedExamLogo = examOptions.find(exam => exam.label.toLowerCase() === selectedExamType.trim().toLowerCase())
     ?? examOptions.find(exam => exam.id.replace(/-/g, '_') === selectedExamKey || (exam.id === 'jamb' && selectedExamKey === 'utme'));
@@ -75,6 +79,14 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
       .finally(() => { if (active) setBillingLoading(false); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (selectedExamType && !uniqueExamTypes.includes(selectedExamType)) {
+      setSelectedExamType('');
+      setSelectedSubject('');
+      setSelectedYear('');
+    }
+  }, [access, quizzData, selectedExamType]);
 
   useEffect(() => {
     if (!quizzData) return;
@@ -211,7 +223,7 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
         return;
       }
       const examId = normalizeExamType(selectedExamType);
-      if (!examId || !access.membership.activeExams[examId]) {
+      if (!examId || (access.membership.paidActive ? !access.membership.activeExams[examId] : !access.membership.trialActive)) {
         window.location.assign(`/subscription?exam=${encodeURIComponent(examId ?? selectedExamType)}`);
         return;
       }
@@ -272,9 +284,9 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
             <FadeInFromBottom>
               <Card className="w-full h-fit rounded-2xl border border-[#E2EAF5] p-4 shadow-none sm:p-6">
 
-                {!billingLoading && access?.membership.trialActive && (
+                {!billingLoading && access?.membership.trialActive && !access.membership.paidActive && (
                   <div className="mb-4 rounded-xl border border-[#EAF2FC] bg-[#EAF2FC] p-3 text-[16px] leading-5 text-[#574F65]">
-                    Your three-day trial is available until {new Date(access.membership.trialEndsAt!).toLocaleString()}. AI and PDF quizzes are included; past questions need an active plan for that exam.
+                    Your three-day trial is available until {new Date(access.membership.trialEndsAt!).toLocaleString()}. Practise past questions for any exam during your trial. An exam plan unlocks AI and PDF quizzes and the AI tutor.
                   </div>
                 )}
                 {!billingLoading && access && !access.membership.active && (
@@ -288,7 +300,7 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
                   <div>
                     <p id="quiz-source-label" className="mb-2.5 block text-[15px] font-semibold text-[#172947]">Choose your question source</p>
                     <div className="quiz-source-options" role="group" aria-labelledby="quiz-source-label">
-                      <ModeButton value={QuizMode.PAST_QUESTIONS} icon={<BookOpenIcon className="h-4 w-4" />} label="Past questions" />
+                      <ModeButton value={QuizMode.PAST_QUESTIONS} icon={<BookOpenIcon className="h-4 w-4" />} label="Past questions" disabled={billingLoading || !access?.membership.active} />
                       <ModeButton value={QuizMode.AI_GENERATED} icon={<BrainCircuitIcon className="h-4 w-4" />} label="Build from a topic" disabled={billingLoading || !hasOtherFeatureAccess} />
                       <ModeButton value={QuizMode.PDF_UPLOAD} icon={<CloudUploadIcon sx={{ fontSize: 17 }} />} label="Use a PDF" disabled={billingLoading || !hasOtherFeatureAccess} />
                     </div>
@@ -305,27 +317,24 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
                           id="examType"
                           value={selectedExamType}
                           onChange={handleExamTypeChange}
-                          disabled={catalogLoading || uniqueExamTypes.length === 0}
+                          disabled={catalogLoading || billingLoading || uniqueExamTypes.length === 0}
                           aria-busy={catalogLoading}
                           className="w-full rounded-xl border border-[#E2EAF5] bg-white px-3 py-2.5 text-[16px] text-slate-800 outline-none focus:border-[#2E69BF] focus:ring-2 focus:ring-[#EAF2FC]"
                         >
                           <option value="" disabled>{catalogLoading ? 'Loading exam types…' : 'Select Exam Type'}</option>
 
-                          {uniqueExamTypes.map((type) => {
-                            const examId = normalizeExamType(type);
-                            const unlocked = Boolean(examId && access?.membership.activeExams[examId]);
-                            return <option key={type} value={type}>{type}{unlocked ? '' : ' · plan needed'}</option>;
-                          })}
+                          {uniqueExamTypes.map((type) => <option key={type} value={type}>{type}</option>)}
                         </select>
                         {selectedExamLogo && <div className="mt-3 flex items-center gap-3 rounded-xl border border-[#D6E9DC] bg-[#F0F7F2] px-3 py-2"><ExamLogo exam={selectedExamLogo} /><span className="text-[14px] font-semibold text-[#285D48]">{selectedExamLogo.label} practice</span></div>}
                         <p className="mt-1.5 text-[16px] text-slate-500">
-                          Past questions require an active plan for the selected exam. <a href="/subscription" className="text-[#172947] underline">View exam plans</a>.
+                          {access?.membership.paidActive ? 'Showing only exams covered by your active plans.' : 'Past questions are available during your three-day trial.'} <a href="/subscription" className="text-[#172947] underline">View exam plans</a>.
                         </p>
                       </div>
 
                       <div>
                         <label htmlFor="subject" className="mb-1.5 block text-[16px] font-semibold text-[#172947]">3. Choose a Subject</label>
                         <select
+                          id="subject"
                           className="w-full rounded-xl border border-[#E2EAF5] bg-white px-3 py-2.5 text-[16px] text-slate-800 outline-none focus:border-[#2E69BF] focus:ring-2 focus:ring-[#EAF2FC]"
                           value={selectedSubject}
                           onChange={(e) => setSelectedSubject(e.target.value)}
@@ -427,6 +436,7 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
                     disabled={
                       isLoading ||
                       billingLoading ||
+                      !access?.membership.active ||
                       ((mode === QuizMode.AI_GENERATED || mode === QuizMode.PDF_UPLOAD) && !hasOtherFeatureAccess) ||
                       isUploadingPdf ||
                       (mode === QuizMode.PDF_UPLOAD && !pdfContentId) || // Must have PDF uploaded for PDF mode

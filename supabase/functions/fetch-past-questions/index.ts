@@ -11,16 +11,30 @@ Deno.serve(async (request) => {
   const examType = normalizeExamType(body.examType);
   const subject = typeof body.subject === "string" ? body.subject.trim() : "";
   const year = String(body.year ?? "");
-  if (!examType || !subject || !/^\d{4}$/.test(year)) return json({ error: "Choose a supported exam, subject, and year." }, 400);
+  const yearNumber = Number(year);
+  if (!examType || !subject || !Number.isInteger(yearNumber) || yearNumber < 1 || yearNumber > new Date().getFullYear() + 1) {
+    return json({ error: "Choose a supported exam, subject, and year." }, 400);
+  }
 
-  const { data: entitlement, error } = await adminClient().from("exam_entitlements")
-    .select("expires_at")
+  const db = adminClient();
+  const { data: entitlements, error } = await db.from("exam_entitlements")
+    .select("exam_type")
     .eq("user_id", user.id)
-    .eq("exam_type", examType)
-    .gt("expires_at", new Date().toISOString())
-    .maybeSingle();
+    .gt("expires_at", new Date().toISOString());
   if (error) return json({ error: "Could not verify exam access." }, 500);
-  if (!entitlement) return json({ error: "Subscribe to this exam to unlock its past questions.", code: "EXAM_ACCESS_REQUIRED", examType }, 403);
+  if (entitlements?.length) {
+    if (!entitlements.some((item) => item.exam_type === examType)) {
+      return json({ error: "Subscribe to this exam to unlock its past questions.", code: "EXAM_ACCESS_REQUIRED", examType }, 403);
+    }
+  } else {
+    const { data: choice, error: choiceError } = await db.from("trial_choices")
+      .select("trial_eligible").eq("user_id", user.id).maybeSingle();
+    if (choiceError) return json({ error: "Could not verify trial access." }, 500);
+    const trialEndsAt = Date.parse(user.created_at) + 3 * 24 * 60 * 60 * 1000;
+    if (!choice?.trial_eligible || !Number.isFinite(trialEndsAt) || Date.now() >= trialEndsAt) {
+      return json({ error: "Subscribe to this exam to unlock its past questions.", code: "EXAM_ACCESS_REQUIRED", examType }, 403);
+    }
+  }
 
   const apiToken = Deno.env.get("PAST_QUESTIONS_API_TOKEN");
   if (!apiToken) return json({ error: "Past-question service is not configured." }, 503);

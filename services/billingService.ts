@@ -22,11 +22,11 @@ async function getFunctionError(error: unknown): Promise<Error> {
 }
 
 export const EXAMS = [
-  { id: 'common-entrance', name: 'Common Entrance', monthly: 500, yearly: 5_000 },
-  { id: 'junior-waec', name: 'Junior WAEC', monthly: 500, yearly: 5_000 },
-  { id: 'jamb', name: 'JAMB', monthly: 500, yearly: 5_000 },
-  { id: 'waec', name: 'WAEC', monthly: 500, yearly: 5_000 },
-  { id: 'neco', name: 'NECO', monthly: 500, yearly: 5_000 },
+  { id: 'common-entrance', name: 'Common Entrance', monthly: 500, yearly: 5_000, originalYearly: 10_000 },
+  { id: 'junior-waec', name: 'Junior WAEC', monthly: 500, yearly: 5_000, originalYearly: 10_000 },
+  { id: 'jamb', name: 'JAMB', monthly: 600, yearly: 6_200, originalYearly: 14_400 },
+  { id: 'waec', name: 'WAEC', monthly: 600, yearly: 6_200, originalYearly: 14_400 },
+  { id: 'neco', name: 'NECO', monthly: 600, yearly: 6_200, originalYearly: 14_400 },
 ] as const;
 
 export const EXAM_LABELS = {
@@ -45,15 +45,11 @@ export const PLAN_LABELS: Record<PlanType, string> = {
   ...EXAM_LABELS,
 };
 
-export const PLAN_PRICES: Record<BillingPeriod, number> = {
-  monthly: 500,
-  yearly: 5000,
-};
-
 export const PLAN_FEATURES = [
   'Past questions for the selected exam(s)',
   'AI-generated quizzes',
   'PDF upload quizzes',
+  'AI tutor',
   'Study recommendations and analytics',
 ];
 

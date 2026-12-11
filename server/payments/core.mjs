@@ -1,9 +1,9 @@
 export const EXAMS = Object.freeze([
-  { id: 'common-entrance', name: 'Common Entrance', monthly: 500, yearly: 5_000 },
-  { id: 'junior-waec', name: 'Junior WAEC', monthly: 500, yearly: 5_000 },
-  { id: 'waec', name: 'WAEC', monthly: 500, yearly: 5_000 },
-  { id: 'neco', name: 'NECO', monthly: 500, yearly: 5_000 },
-  { id: 'jamb', name: 'JAMB', monthly: 500, yearly: 5_000 },
+  { id: 'common-entrance', name: 'Common Entrance', monthly: 500, yearly: 5_000, originalYearly: 10_000 },
+  { id: 'junior-waec', name: 'Junior WAEC', monthly: 500, yearly: 5_000, originalYearly: 10_000 },
+  { id: 'waec', name: 'WAEC', monthly: 600, yearly: 6_200, originalYearly: 14_400 },
+  { id: 'neco', name: 'NECO', monthly: 600, yearly: 6_200, originalYearly: 14_400 },
+  { id: 'jamb', name: 'JAMB', monthly: 600, yearly: 6_200, originalYearly: 14_400 },
 ]);
 
 export const PROVIDERS = Object.freeze(['opay', 'paystack', 'flutterwave']);
