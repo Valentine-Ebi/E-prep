@@ -1,21 +1,18 @@
 import React from 'react';
+import { Link } from '@tanstack/react-router';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import ExamLogo, { examOptions } from '@/components/ExamLogo';
 import { useAuth } from '@/contexts/AuthContext';
-import Button from '@/components/ui/Button';
-import { EXAMS, pricedPlan } from '@/server/payments/core.mjs';
+import { BillingAccess, EXAMS, getBillingAccess } from '@/services/billingService';
 
-type Provider = 'opay' | 'paystack' | 'flutterwave';
 type Period = 'monthly' | 'yearly';
-type Membership = {
-  plan: string; paidUntil: string | null; trialEndsAt: string | null;
-  paidActive: boolean; trialActive: boolean; trialEligible: boolean; active: boolean;
-  primaryExam: string | null; billingPeriod: Period | null;
-};
+type Membership = BillingAccess;
 
 const money = (amount: number) => `₦${amount.toLocaleString('en-NG')}`;
 
 async function paymentResponse(response: Response) {
   if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error('Payment API is unavailable. Run the full app with vercel dev.');
+    throw new Error('Payment service is unavailable. Run the full app with npm run dev:full.');
   }
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Payment service is unavailable.');
@@ -24,133 +21,94 @@ async function paymentResponse(response: Response) {
 
 const SubscriptionPage: React.FC = () => {
   const { user, session, loading } = useAuth();
-  const [examType, setExamType] = React.useState('common-entrance');
   const [period, setPeriod] = React.useState<Period>('monthly');
-  const [provider, setProvider] = React.useState<Provider>('paystack');
   const [membership, setMembership] = React.useState<Membership | null>(null);
   const [message, setMessage] = React.useState('');
-  const [busy, setBusy] = React.useState(false);
   const reference = new URLSearchParams(window.location.search).get('payment_ref');
-  const plan = pricedPlan(examType, period)!;
-  const exam = EXAMS.find(item => item.id === examType)!;
 
   React.useEffect(() => {
-    if (loading || !session?.access_token || !user) return;
+    if (loading || !user) return;
     let active = true;
-    const url = reference ? `/api/payments/status?reference=${encodeURIComponent(reference)}` : '/api/payments/status';
-    fetch(url, { headers: { Authorization: `Bearer ${session.access_token}` } })
-      .then(paymentResponse)
-      .then(result => {
-        if (!active) return;
-        if (result.membership) setMembership(result.membership);
-        if (reference) setMessage(result.status === 'paid'
-          ? 'Payment confirmed. All five exams are now unlocked.'
-          : result.status === 'pending'
-            ? 'Your payment is still being confirmed. Check again shortly.'
-            : 'Payment was not completed. You can try again.');
-      })
-      .catch(error => { if (active) setMessage(error.message); });
+    if (reference && session?.access_token) {
+      fetch(`/api/payments/status?reference=${encodeURIComponent(reference)}`, { headers: { Authorization: `Bearer ${session.access_token}` } })
+        .then(paymentResponse)
+        .then(result => {
+          if (!active) return;
+          if (result.membership) setMembership({ ...result.membership, hasPaidAccess: result.membership.paidActive });
+          setMessage(result.status === 'paid'
+            ? 'Payment confirmed. Your exam access is ready.'
+            : result.status === 'pending'
+              ? 'Your payment is still being confirmed. Check again shortly.'
+              : 'Payment was not completed. You can try again.');
+        })
+        .catch(error => { if (active) setMessage(error.message); });
+    } else {
+      getBillingAccess(user.id, user.created_at)
+        .then(result => { if (active) setMembership(result); })
+        .catch(error => { if (active) setMessage(error.message || 'Could not load your exam access.'); });
+    }
     return () => { active = false; };
   }, [loading, session?.access_token, user?.id, reference]);
 
-  const startCheckout = async () => {
-    if (!session?.access_token) {
-      window.location.assign('/auth?redirect=%2Fsubscription');
-      return;
-    }
-    setBusy(true);
-    setMessage('');
-    try {
-      const response = await fetch('/api/payments/checkout', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ provider, examType, billingPeriod: period }),
-      });
-      const result = await paymentResponse(response);
-      window.location.assign(result.checkoutUrl);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not start checkout.');
-      setBusy(false);
-    }
-  };
-
   return (
-    <main className="min-h-screen bg-[#02000D] px-4 py-16 text-white md:px-8">
-      <div className="mx-auto max-w-5xl">
-        <header className="mb-10 text-center">
-          <span className="rounded-full border border-[#0055FF] bg-[#0055FF]/15 px-5 py-2 text-sm font-semibold text-[#8bb3ff]">iWanPass plans</span>
-          <h1 className="mt-7 text-4xl font-bold md:text-5xl">Choose how you study</h1>
-          <p className="mx-auto mt-4 max-w-2xl text-gray-300">Start with a three-day trial, or subscribe now. Pick your primary exam to set your price. A paid plan unlocks all five exams.</p>
-          {membership?.trialActive && !membership.paidActive && <p className="mt-4 text-blue-200">Your trial ends {new Date(membership.trialEndsAt!).toLocaleString()}.</p>}
-          {membership?.paidActive && <p className="mt-4 text-green-300">Paid access active until {new Date(membership.paidUntil!).toLocaleDateString()}.</p>}
-          {membership && !membership.active && <p className="mt-4 text-amber-200">{membership.trialEligible ? 'Your trial has ended.' : 'You chose direct paid signup.'} Choose a paid plan to start practicing.</p>}
-          {message && <p role="status" className="mt-4 rounded-lg border border-[#0055FF]/50 bg-[#0055FF]/10 p-3 text-blue-100">{message}</p>}
-          {reference && <button type="button" onClick={() => window.location.reload()} className="mt-3 text-sm text-blue-300 underline">Check payment again</button>}
+    <main className="ui-page study-main w-full px-4 py-8 sm:px-7 md:px-8 md:py-10">
+      <div className="mx-auto max-w-[1080px]">
+        <header className="mb-7 max-w-2xl">
+          <p className="mb-2 text-[14px] font-bold uppercase tracking-[.12em] text-[#2E69BF]">Exam plans</p>
+          <h1 className="mb-3 text-[34px] font-semibold leading-tight tracking-[-.035em] text-[#172947] sm:text-[42px]">Choose your exam access</h1>
+          <p className="text-[16px] leading-6 text-slate-600">Each plan unlocks past questions for one exam body. Choose another exam whenever you need it.</p>
         </header>
 
-        <div className="grid gap-6 md:grid-cols-[1fr_1.35fr]">
-          <section className="rounded-2xl border border-gray-700 bg-[#11131e] p-7">
-            <p className="text-sm font-semibold uppercase tracking-wide text-blue-300">Free trial</p>
-            <h2 className="mt-3 text-2xl font-bold">Three days free</h2>
-            <p className="mt-2 text-gray-300">Starts on the day you create your account. No payment details needed.</p>
-            <ul className="mt-6 space-y-3 text-sm text-gray-200">
-              <li>✓ One chosen subject per exam body</li>
-              <li>✓ Unlimited past question practice in those subjects</li>
-              <li>✓ Study recommendations</li>
-              <li>✓ Common Entrance, Junior WAEC, WAEC, NECO and JAMB</li>
-            </ul>
-            <p className="mt-6 text-xs text-gray-400">Access ends three days after signup. AI and PDF quizzes and performance analytics are included in paid access.</p>
-            <Button type="button" variant="secondary" className="mt-7 w-full" onClick={() => window.location.assign(user ? '/dashboard' : '/auth?redirect=%2Fdashboard')} disabled={Boolean(user && (!membership || !membership.active))}>
-              {user ? !membership ? 'Checking access…' : membership.paidActive ? 'Go to dashboard' : membership.trialActive ? 'Continue trial' : membership.trialEligible ? 'Trial ended' : 'Paid signup selected' : 'Start free trial'}
-            </Button>
-          </section>
+        {membership?.trialActive && membership.trialEndsAt && <p className="mb-5 rounded-xl border border-[#D9E5F2] bg-[#F4F8FD] p-4 text-[15px] leading-6 text-[#405775]">Your three-day trial ends {new Date(membership.trialEndsAt).toLocaleString('en-NG')}. AI and PDF quizzes are available during the trial; past questions need an active plan for that exam.</p>}
+        {membership?.paidActive && <section className="mb-5 rounded-xl border border-[#D6E9DC] bg-[#F0F7F2] p-4 text-[15px] text-[#285D48]">
+          <h2 className="font-semibold">Your active exam access</h2>
+          <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5">
+            {Object.entries(membership.activeExams || {}).map(([id, expiry]) => {
+              const exam = EXAMS.find(item => item.id === id);
+              return exam && expiry && <li key={id}>{exam.name} · until {new Date(expiry).toLocaleDateString('en-NG')}</li>;
+            })}
+          </ul>
+        </section>}
+        {membership && !membership.active && <p className="mb-5 rounded-xl border border-[#E2EAF5] bg-[#F4F7FC] p-4 text-[15px] text-[#405775]">{membership.trialEligible ? 'Your trial has ended.' : 'Choose an exam plan to unlock past questions.'} Select an exam below to continue.</p>}
+        {message && <p role="status" className="mb-5 rounded-xl border border-[#D9E5F2] bg-[#F4F8FD] p-4 text-[15px] text-[#405775]">{message}</p>}
+        {reference && <button type="button" onClick={() => window.location.reload()} className="mb-5 text-[14px] font-semibold text-[#2E69BF] underline">Check payment again</button>}
 
-          <section className="rounded-2xl border border-[#0055FF] bg-gradient-to-b from-[#0b1c46] to-[#10121d] p-7 shadow-[0_0_35px_rgba(0,85,255,0.15)]">
-            <p className="text-sm font-semibold uppercase tracking-wide text-blue-200">Paid access</p>
-            <h2 className="mt-3 text-2xl font-bold">Study across all five exams</h2>
-            <p className="mt-2 text-gray-300">Your primary exam sets the rate. One payment opens every exam body, all subjects, AI and PDF quizzes, and performance analytics.</p>
-
-            <label htmlFor="primary-exam" className="mt-7 block text-sm font-semibold">Choose your primary exam</label>
-            <select id="primary-exam" value={examType} onChange={event => setExamType(event.target.value)} className="mt-2 w-full rounded-lg border border-blue-400 bg-[#10182b] p-3 text-white focus:outline-none focus:ring-2 focus:ring-[#0055FF]">
-              {EXAMS.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-
-            <fieldset className="mt-6">
-              <legend className="text-sm font-semibold">Billing period</legend>
-              <div className="mt-2 grid grid-cols-2 gap-3">
-                {(['monthly', 'yearly'] as const).map(option => (
-                  <label key={option} className={`cursor-pointer rounded-lg border p-4 ${period === option ? 'border-[#5B91FF] bg-[#0055FF]/25' : 'border-gray-600'}`}>
-                    <input type="radio" name="billing-period" value={option} checked={period === option} onChange={() => setPeriod(option)} className="mr-2" />
-                    <span className="font-semibold capitalize">{option}</span>
-                    <span className="mt-1 block text-lg font-bold">{money(exam[option])}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-
-            <div className="mt-6 rounded-lg border border-[#0055FF]/50 bg-[#02000D]/60 p-4">
-              <p className="text-sm text-blue-200">{exam.name} · {period === 'monthly' ? 'one month' : 'one year'}</p>
-              <p className="mt-1 text-3xl font-bold">{money(plan.amountNaira)} <span className="text-sm font-normal text-gray-300">/{period === 'monthly' ? 'month' : 'year'}</span></p>
-              {period === 'yearly' && <p className="mt-2 text-sm text-gray-300">Original yearly price <span className="line-through">{money(exam.originalYearly)}</span> · Subsidized to <strong className="text-green-300">{money(exam.yearly)}</strong></p>}
-              <p className="mt-2 text-xs text-gray-400">Pay manually when you want to renew. There is no automatic charge.</p>
-            </div>
-
-            <fieldset className="mt-6">
-              <legend className="text-sm font-semibold">Payment gateway</legend>
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {(['opay', 'paystack', 'flutterwave'] as const).map(option => (
-                  <label key={option} className={`cursor-pointer rounded-lg border px-2 py-3 text-center text-sm ${provider === option ? 'border-[#5B91FF] bg-[#0055FF]/25' : 'border-gray-600'}`}>
-                    <input type="radio" name="provider" checked={provider === option} onChange={() => setProvider(option)} className="sr-only" />
-                    {option === 'opay' ? 'OPay' : option === 'paystack' ? 'Paystack' : 'Flutterwave'}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <Button type="button" className="mt-7 w-full" disabled={busy} onClick={startCheckout}>
-              {busy ? 'Opening checkout…' : membership?.paidActive ? `Extend access · ${money(plan.amountNaira)}` : `Subscribe · ${money(plan.amountNaira)}`}
-            </Button>
-          </section>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[15px] font-semibold text-[#172947]">Select access period</p>
+          <div className="inline-flex rounded-xl border border-[#E2EAF5] bg-white p-1" role="group" aria-label="Access period">
+            {(['monthly', 'yearly'] as const).map(option => <button key={option} type="button" aria-pressed={period === option} onClick={() => setPeriod(option)} className={`min-h-10 rounded-lg px-4 text-[14px] font-bold transition ${period === option ? 'bg-[#2E69BF] text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{option === 'monthly' ? 'Monthly' : 'Yearly'}</button>)}
+          </div>
         </div>
+
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Individual exam plans">
+          {EXAMS.map(exam => {
+            const examLogo = examOptions.find(item => item.id === exam.id);
+            const expiresAt = membership?.activeExams?.[exam.id];
+            const isActive = Boolean(expiresAt && new Date(expiresAt).getTime() > Date.now());
+            return <article key={exam.id} className="ui-panel flex min-h-[300px] flex-col p-5 transition duration-150 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(31,61,104,.08)] sm:p-6">
+              <div className="flex items-center gap-3">
+                {examLogo && <ExamLogo exam={examLogo} className="exam-logo--compact rounded-xl bg-[#F4F7FC]" />}
+                <div>
+                  <h2 className="text-[21px] font-semibold leading-tight text-[#172947]">{exam.name}</h2>
+                  <p className="mt-1 text-[13px] font-semibold text-[#60718B]">{isActive ? `Active until ${new Date(expiresAt!).toLocaleDateString('en-NG')}` : 'Individual exam access'}</p>
+                </div>
+              </div>
+              <p className="mt-5 text-[16px] leading-6 text-slate-600">Past questions and practice for {exam.name}.</p>
+              <p className="mt-4 text-[28px] font-bold text-[#172947]">{money(exam[period])}<span className="text-[15px] font-normal text-slate-500">/{period === 'monthly' ? 'month' : 'year'}</span></p>
+              {period === 'yearly' && <p className="mt-1 text-[13px] text-slate-500">Yearly access · no automatic renewal</p>}
+              <ul className="my-5 flex-1 space-y-2 text-[14px] text-slate-700">
+                <li className="flex gap-2"><CheckCircleIcon className="shrink-0 text-[#278064]" fontSize="small" />Exam-specific past questions</li>
+                <li className="flex gap-2"><CheckCircleIcon className="shrink-0 text-[#278064]" fontSize="small" />Extend access whenever you need</li>
+              </ul>
+              <Link to="/payment" search={{ plan: exam.id, period }} className="mt-auto inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#2E69BF] px-4 text-[15px] font-bold text-white transition hover:bg-[#1E4E90] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7CCE8]">
+                {isActive ? `Extend ${exam.name} access` : `Choose ${exam.name}`}
+              </Link>
+            </article>;
+          })}
+        </section>
+
+        <p className="mt-5 text-[14px] leading-5 text-slate-500">A three-day Starter trial includes AI and PDF quizzes. An active plan for any exam also includes those study tools. Payments renew manually.</p>
+        {!user && <p className="mt-3 text-[14px] text-slate-600"><Link to="/auth" className="font-semibold text-[#2E69BF] underline">Sign in</Link> or create an account to complete checkout.</p>}
       </div>
     </main>
   );
